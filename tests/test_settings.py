@@ -17,6 +17,18 @@ except ModuleNotFoundError as exc:
 
 @unittest.skipIf(ServerSettings is None, "pydantic launcher dependencies are not installed")
 class ServerSettingsModelIndexTests(unittest.TestCase):
+    def test_qwen4_load_mode_matches_mmap_and_mlock_settings(self) -> None:
+        from lm_launcher.launcher import build_args
+
+        for mmap, mlock, expected in [(True, False, "mmap"), (False, False, "none"),
+                                      (True, True, "mmap+mlock"), (False, True, "mlock")]:
+            with self.subTest(mmap=mmap, mlock=mlock):
+                settings = ServerSettings(model_slug="qwen4-35b-a3b-ud-q6k", enable_mmap=mmap,
+                                          enable_mlock=mlock, enable_run_capture=False)
+                args = build_args(settings)
+                self.assertEqual(args[args.index("--load-mode") + 1], expected)
+                self.assertNotIn("--mlock", args)
+
     def test_expands_explicit_binary_override(self) -> None:
         settings = ServerSettings(_env_file=None, llama_server_bin="~/custom/llama-server")
         self.assertEqual(settings.llama_server_bin, os.path.expanduser("~/custom/llama-server"))

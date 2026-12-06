@@ -12,6 +12,8 @@ def infer_profile(model_name: str, requested: str) -> str:
         return requested
 
     lowered = model_name.lower()
+    if "qwen4" in lowered:
+        return "qwen4"
     if "qwen3-tts" in lowered:
         return "mlx-qwen3-tts"
     if "glm-ocr" in lowered:
@@ -65,6 +67,10 @@ def profile_defaults(profile: str, model_name: str) -> dict[str, object]:
         "poll": 50,
         "slot_prompt_similarity": 0.10,
     }
+
+    if profile == "qwen4":
+        # Start conservatively until this architecture is measured on the host.
+        defaults.update({"ctx_size": 32768, "batch_size": 1024, "ubatch_size": 256})
 
     if profile == "gemma4":
         # Gemma 4 uses hybrid attention (local sliding-window + global layers).

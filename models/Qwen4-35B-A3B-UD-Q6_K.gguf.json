@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-12-06",
+  "artifact": {
+    "filename": "Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
+    "local_path": "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
+    "format": "gguf",
+    "quantization": "UD-Q6_K",
+    "size_bytes": 29186981984,
+    "sha256": "51a62faf719e54096d462a20aa7cb8061213bc5a875c6ba59697461ad3cf52f4"
+  },
+  "model": {
+    "slug": "qwen4-35b-a3b-ud-q6k",
+    "kind": "chat",
+    "context_length": 1048576,
+    "family": "Qwen4",
+    "name": "Qwen4-35B-A3B",
+    "canonical_model_card": "https://huggingface.co/Qwen/Qwen4-35B-A3B"
+  },
+  "source": {
+    "gguf_model_card": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
+    "publisher": "unsloth",
+    "provenance_status": "verified"
+  },
+  "download": {
+    "provider": "huggingface",
+    "repo_id": "unsloth/Qwen4-35B-A3B-GGUF",
+    "filenames": [
+      "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
+      "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf"
+    ],
+    "revision": "85a51187d937d87d799be9a10fa30732ee31432c"
+  },
+  "launcher": {
+    "script": "run-server.py",
+    "profile": "qwen4",
+    "recommended_env": {
+      "MODEL_FILE": "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
+      "PROFILE": "qwen4"
+    }
+  },
+  "notes": [
+    "Both GGUF shards are required; shard 2 SHA-256 is 537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e. The 35B MoE backbone has approximately 3B active parameters and an additional n-gram embedding.",
+    "Requires a llama.cpp build supporting Qwen4; start with 32768 context and measure memory before increasing it.",
+    "This text-serving configuration does not include a vision projector or MTP draft model."
+  ]
+}
