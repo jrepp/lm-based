@@ -6,11 +6,11 @@ from lm_launcher.profiles import infer_profile, profile_defaults
 
 
 class Qwen4ProfileTests(unittest.TestCase):
-    def test_qwen4_uses_conservative_initial_context(self) -> None:
+    def test_qwen4_uses_tested_context(self) -> None:
         model = "Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf"
         profile = infer_profile(model, "auto")
         self.assertEqual(profile, "qwen4")
-        self.assertEqual(profile_defaults(profile, model)["ctx_size"], 32768)
+        self.assertEqual(profile_defaults(profile, model)["ctx_size"], 262144)
 
 
 class GlmOcrProfileTests(unittest.TestCase):

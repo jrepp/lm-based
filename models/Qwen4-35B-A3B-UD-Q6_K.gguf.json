@@ -41,7 +41,7 @@
   },
   "notes": [
     "Both GGUF shards are required; shard 2 SHA-256 is 537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e. The 35B MoE backbone has approximately 3B active parameters and an additional n-gram embedding.",
-    "Requires a llama.cpp build supporting Qwen4; start with 32768 context and measure memory before increasing it.",
+    "Requires a llama.cpp build supporting Qwen4 and --load-mode. On a 128 GB Apple Silicon host, a 262144-token configuration processed a 252050-token synthetic retrieval prompt without truncation; prefill took 268.5 seconds. This is not a general long-context accuracy benchmark.",
     "This text-serving configuration does not include a vision projector or MTP draft model."
   ]
 }
