@@ -31,6 +31,8 @@ Reference documentation for the lm-based local LLM stack.
 | [serving/supervisor-spec-v1.md](serving/supervisor-spec-v1.md) | Proposed operator surface and supervisor responsibilities |
 | [serving/transitions-and-state.md](serving/transitions-and-state.md) | Generation lifecycle, runtime states, and transition model |
 | [serving/host-topology.md](serving/host-topology.md) | Deployment model for Macs, H100 hosts, and future multi-host routing |
+| [serving/hot-models.md](serving/hot-models.md) | How the stack decides which models are routable, and how clients discover them dynamically |
+| [serving/tmux-service-setup.md](serving/tmux-service-setup.md) | tmux service sets behind `./up`: what starts, and how the lifecycle works |
 
 ## Models
 
@@ -42,6 +44,16 @@ Reference documentation for the lm-based local LLM stack.
 | [research/notes/](research/notes/) | Sources and benchmark notes behind those reports |
 | [ouro-research.md](ouro-research.md) | FlashLoop investigation, Ouro inference options, and retained research alternatives |
 | [flashloop-mlx.md](flashloop-mlx.md) | Experimental MLX cache implementation, parity checks, measurements, and remaining work |
+| [qwen3-tts.md](qwen3-tts.md) | Qwen3-TTS speech models on Apple Silicon: slugs, voices, and the Pi speech tools |
+| [qwen3-coder-next-q6k-local-model-card.md](qwen3-coder-next-q6k-local-model-card.md) | Local model card for the Qwen3-Coder-Next Q6_K artifact |
+
+## Voice and Jobs
+
+| Document | Contents |
+|---|---|
+| [job-service.md](job-service.md) | Durable local job queue: task lifecycle, progress contract, and the Pi tools |
+| [voice-job-service.md](voice-job-service.md) | Managed voice job service: loopback HTTP API, SQLite index, and token |
+| [voice-workbench.md](voice-workbench.md) | Pi video-to-voice workbench: pipeline, voices, and tool usage |
 
 ## llama-server
 
