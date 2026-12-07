@@ -1,9 +1,10 @@
 # lm-based
 
-Local LLM serving for an Apple Silicon Mac: a registry of model sidecars,
-on-demand serving behind the [llama-swap](https://github.com/mostlygeek/llama-swap)
-hot-swap proxy, and agent harnesses, so every local model is reachable through
-one OpenAI-compatible endpoint.
+Your Mac as a self-hosted model platform: chat, OCR, decision models, and
+speech through one OpenAI-compatible endpoint, hot-swapped on demand. A
+registry of model sidecars drives
+[llama-swap](https://github.com/mostlygeek/llama-swap), and repo-pinned agent
+harnesses (Pi, OpenCode) plug straight in.
 
 ```text
    Pi / OpenCode / open-webui / any OpenAI client
