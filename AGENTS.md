@@ -132,6 +132,12 @@ more.
 Sidecar file names follow the artifact: `<Artifact-QUANT>.gguf.json`,
 `<Artifact>.safetensors.json`, or `<artifact-dir>.json` for MLX directories.
 
+The checklist is enforced: `./route-config.py --validate` checks required
+sidecar fields, provenance invariants (`verified` requires a checked sha256;
+sha256 and size_bytes are set together), artifact formats, and profile names
+against `KNOWN_PROFILES` in `lm_launcher/profiles.py`; `tests/test_model_registry.py`
+cross-references slugs against the model-card index and serve-policy.
+
 ### Minimal sidecar schema
 
 ```json
