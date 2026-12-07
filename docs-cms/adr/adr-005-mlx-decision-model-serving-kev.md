@@ -1,9 +1,9 @@
 ---
 title: MLX decision-model serving via the kev runtime
-status: Proposed
+status: Accepted
 created: 2026-10-10T00:00:00Z
 deciders: maintainer
-tags: [adr, decision-model, kev, mlx, proposed, serving]
+tags: [adr, decision-model, kev, mlx, serving]
 id: adr-005
 project_id: lm-based
 doc_uuid: 640cf74e-85f0-46a8-9f53-a40851d8a122
