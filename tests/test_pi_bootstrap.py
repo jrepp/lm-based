@@ -114,6 +114,27 @@ class PiBootstrapTests(unittest.TestCase):
             "qwen-chat-template",
         )
 
+    def test_qwen4_defaults_to_xhigh_and_preserves_user_override(self) -> None:
+        sidecar = pi_bootstrap.load_sidecars()["qwen4-35b-a3b-ud-q6k"]
+        state = pi_bootstrap.ServiceState(services=frozenset({"llama-swap"}),
+                                          model_slugs=(), endpoint="http://127.0.0.1:8081/v1")
+        plan = pi_bootstrap.build_plan("lm-based", None, state, (sidecar,))
+        model = pi_bootstrap.provider_config(plan)["models"][0]
+        self.assertTrue(model["reasoning"])
+        self.assertTrue(model["compat"]["supportsReasoningEffort"])
+        self.assertEqual(model["thinkingLevelMap"]["medium"], "high")
+        with tempfile.TemporaryDirectory() as temporary:
+            agent_dir = Path(temporary)
+            pi_bootstrap.configure_pi(plan, agent_dir, set_default=True)
+            path = agent_dir / "settings.json"
+            settings = json.loads(path.read_text())
+            key = "lm-based/qwen4-35b-a3b-ud-q6k"
+            self.assertEqual(settings["modelThinkingLevels"][key], "xhigh")
+            settings["modelThinkingLevels"][key] = "low"
+            path.write_text(json.dumps(settings))
+            pi_bootstrap.configure_pi(plan, agent_dir, set_default=True)
+            self.assertEqual(json.loads(path.read_text())["modelThinkingLevels"][key], "low")
+
     def test_qwen36_profile_is_marked_as_reasoning(self) -> None:
         sidecar = pi_bootstrap.load_sidecars()["qwen36-27b-q6k"]
 

@@ -13,6 +13,12 @@ class Qwen4ProfileTests(unittest.TestCase):
         self.assertEqual(profile_defaults(profile, model)["ctx_size"], 262144)
 
 
+class Qwen4EffortTests(unittest.TestCase):
+    def test_default_effort_is_xhigh(self) -> None:
+        defaults = profile_defaults("qwen4", "Qwen4-35B-A3B")
+        self.assertEqual(defaults["reasoning_effort"], "xhigh")
+
+
 class GlmOcrProfileTests(unittest.TestCase):
     def test_infer_profile_from_model_name(self) -> None:
         self.assertEqual(infer_profile("GLM-OCR-Q8_0.gguf", "auto"), "glm-ocr")

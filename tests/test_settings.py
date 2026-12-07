@@ -73,6 +73,15 @@ class ServerSettingsModelIndexTests(unittest.TestCase):
         self.assertEqual(settings.model_draft, root / "artifacts" / "Qwen3.8-27B-MTP-Q4_0" /
                          "mtp-Qwen3.8-27B-Q4_0.gguf")
 
+    def test_qwen4_server_uses_xhigh_unless_explicitly_overridden(self) -> None:
+        from lm_launcher.launcher import build_args
+        for effort in (None, "low"):
+            kwargs = {"reasoning_effort": effort} if effort else {}
+            settings = ServerSettings(model_slug="qwen4-35b-a3b-ud-q6k",
+                                      enable_run_capture=False, **kwargs)
+            args = build_args(settings)
+            self.assertEqual(args[args.index("--reasoning-effort") + 1], effort or "xhigh")
+
     def test_model_slug_applies_recommended_mmproj(self) -> None:
         settings = ServerSettings(
             model_slug="glm-ocr-q8_0",

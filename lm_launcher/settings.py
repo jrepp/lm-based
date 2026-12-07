@@ -105,6 +105,7 @@ class ServerSettings(BaseSettings):
     top_p: float | None = None
     min_p: float | None = None
     max_tokens: int | None = None
+    reasoning_effort: str | None = None
     presence_penalty: float | None = None
     repetition_penalty: float | None = None
     enable_repetition_guard: bool = False

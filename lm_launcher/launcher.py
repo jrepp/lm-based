@@ -62,6 +62,7 @@ def build_args(settings: ServerSettings) -> list[str]:
     add_arg(args, "--top-k", settings.top_k)
     add_arg(args, "--top-p", settings.top_p)
     add_arg(args, "--min-p", settings.min_p)
+    add_arg(args, "--reasoning-effort", settings.reasoning_effort)
     add_arg(args, "--presence-penalty", settings.presence_penalty)
     add_arg(args, "--repeat-penalty", settings.repetition_penalty)
     add_arg(args, "--mmproj", settings.mmproj)

@@ -473,7 +473,7 @@ def pi_classifier(sidecar: Sidecar, swap_endpoint: str) -> dict[str, Any]:
 
 def model_supports_reasoning(sidecar: Sidecar) -> bool:
     evidence = " ".join((sidecar.name, *sidecar.notes)).lower()
-    reasoning_profiles = {"mlx-bonsai", "qwen3.6", "qwen3.6-mtp"}
+    reasoning_profiles = {"mlx-bonsai", "qwen3.6", "qwen3.6-mtp", "qwen4"}
     return sidecar.profile in reasoning_profiles or "thinking" in evidence
 
 
@@ -490,6 +490,11 @@ def pi_model(sidecar: Sidecar) -> dict[str, Any]:
     }
     if reasoning and sidecar.profile == "mlx-bonsai":
         model["compat"] = {"thinkingFormat": "qwen-chat-template"}
+    elif sidecar.profile == "qwen4":
+        model["compat"] = {"supportsReasoningEffort": True, "thinkingFormat": "openai"}
+        model["thinkingLevelMap"] = {"off": "off", "minimal": "low", "low": "low",
+                                     "medium": "high", "high": "high",
+                                     "xhigh": "xhigh", "max": "xhigh"}
     return model
 
 
@@ -610,6 +615,10 @@ def configure_pi(
     settings["packages"] = merge_packages(settings.get("packages"), packages)
     settings["extensions"] = merge_packages(settings.get("extensions"), extensions)
     settings["enableInstallTelemetry"] = False
+    if any(model["id"] == "qwen4-35b-a3b-ud-q6k" for model in plan.models):
+        levels = settings.setdefault("modelThinkingLevels", {})
+        if isinstance(levels, dict):
+            levels.setdefault(f"{plan.provider}/qwen4-35b-a3b-ud-q6k", "xhigh")
     if set_default:
         settings["defaultProvider"] = plan.provider
         settings["defaultModel"] = plan.selected_model
