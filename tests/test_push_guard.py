@@ -28,7 +28,22 @@ case "$3" in
 esac
 ''')
         gh.chmod(0o755)
-        self.env = {**os.environ, "PATH": f"{self.directory}:/usr/bin:/bin", "CALL_LOG": str(self.directory / "calls")}
+        pre_commit = self.directory / "pre-commit"
+        pre_commit.write_text('#!/bin/bash\nprintf \'pre-commit %s\\n\' "$*" >> "$CALL_LOG"\nexit 0\n')
+        pre_commit.chmod(0o755)
+        # Hermetic environment: the sandboxed PATH must not depend on host tools,
+        # and the host's global git config (e.g. core.hooksPath=/dev/null) must
+        # not leak into the repositories the test creates.
+        global_config = self.directory / "global-gitconfig"
+        global_config.write_text("")
+        self.env = {
+            **os.environ,
+            "PATH": f"{self.directory}:/usr/bin:/bin",
+            "CALL_LOG": str(self.directory / "calls"),
+            "GIT_CONFIG_GLOBAL": str(global_config),
+            "GIT_CONFIG_SYSTEM": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+        }
 
     def run_guard(self, refs: list[tuple[str, str]], **env: str) -> subprocess.CompletedProcess:
         return subprocess.run(
@@ -99,3 +114,20 @@ esac
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("already merged", result.stderr)
         self.assertEqual(git("--git-dir", str(remote), "for-each-ref").stdout, "")
+
+    def test_installer_ignores_global_hooks_path_override(self) -> None:
+        # Hosts sometimes disable hooks globally (core.hooksPath=/dev/null).
+        # The installer must still write this repo's guard into .git/hooks and
+        # warn that git will not run it, instead of failing or writing elsewhere.
+        subprocess.run(["git", "init", "-q", str(self.directory)], check=True)
+        hostile = self.directory / "hostile-global-gitconfig"
+        hostile.write_text("[core]\n\thooksPath = /dev/null\n")
+        result = subprocess.run(
+            ["/bin/bash", str(ROOT / "scripts/install-hooks.sh")],
+            cwd=self.directory, env={**self.env, "GIT_CONFIG_GLOBAL": str(hostile)},
+            text=True, capture_output=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        hook = self.directory / ".git/hooks/pre-push"
+        self.assertIn("check-branch-not-merged.sh", hook.read_text())
+        self.assertIn("core.hooksPath", result.stderr)
