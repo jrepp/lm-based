@@ -5,7 +5,7 @@ Recorded: 2026-05-24
 ## Artifact
 
 - Local selector: `qwen36-27b-mtp-ud-q5k-xl`
-- Local path: [Qwen3.6-27B-UD-Q5_K_XL.gguf](../artifacts/Qwen3.6-27B-UD-Q5_K_XL.gguf)
+- Local path: `Qwen3.6-27B-UD-Q5_K_XL.gguf`
 - Structured sidecar: [Qwen3.6-27B-MTP-UD-Q5_K_XL.gguf.json](Qwen3.6-27B-MTP-UD-Q5_K_XL.gguf.json)
 - GGUF source repo: [unsloth/Qwen3.6-27B-MTP-GGUF](https://huggingface.co/unsloth/Qwen3.6-27B-MTP-GGUF)
 - Canonical model card: [Qwen/Qwen3.6-27B](https://huggingface.co/Qwen/Qwen3.6-27B)
