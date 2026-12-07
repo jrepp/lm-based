@@ -7,7 +7,7 @@
     "format": "safetensors",
     "quantization": null,
     "size_bytes": 5336011242,
-    "sha256": null
+    "sha256": "c506a79247dc51fc0400d789365c3d43932f718abce9810f3606ace47d0a3080"
   },
   "model": {
     "slug": "ouro-2.6b-thinking",
@@ -39,6 +39,7 @@
   "notes": [
     "Transformer-based model (not llama-server). Uses FastAPI + transformers pipeline.",
     "Located in the Ouro checkout named by OURO_REPO_ROOT, under models/Ouro-2.6B-Thinking/",
-    "Custom architecture with thinking token support."
+    "Custom architecture with thinking token support.",
+    "Verified 2026-12-07: local sha256 matches the Hugging Face LFS oid published for ByteDance/Ouro-2.6B-Thinking."
   ]
 }
