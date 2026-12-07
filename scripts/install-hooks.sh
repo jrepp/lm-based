@@ -26,8 +26,12 @@ mkdir -p "$(dirname "$hook")"
 printf '%s\n' "$wrapper" > "$hook"
 chmod +x "$hook"
 # Say so up front when git will not actually run the hook we just installed.
-hooks_path="$(git config --get core.hooksPath || true)"
-if [ -n "$hooks_path" ]; then
-  echo "warning: core.hooksPath is set to '$hooks_path', so git will not run $hook." >&2
-  echo "warning: unset it for this repo (git config --unset core.hooksPath) or point it at the hooks directory." >&2
+# Compare where git resolves hooks (core.hooksPath included) with where we
+# installed the guard; an override that points at this repo's own hooks
+# directory is fine and must not warn.
+effective_hooks_dir="$(git rev-parse --git-path hooks)"
+installed_hooks_dir="$common_dir/hooks"
+if [ "$(cd "$effective_hooks_dir" 2>/dev/null && pwd || true)" != "$(cd "$installed_hooks_dir" 2>/dev/null && pwd || true)" ]; then
+  echo "warning: git resolves hooks to '$effective_hooks_dir', not '$hook'; the guard will not run." >&2
+  echo "warning: unset core.hooksPath for this repo (git config --unset core.hooksPath) or point it at '$installed_hooks_dir'." >&2
 fi
