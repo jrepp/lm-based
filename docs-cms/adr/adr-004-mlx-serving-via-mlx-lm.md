@@ -1,9 +1,9 @@
 ---
 title: MLX serving backend via stock mlx_lm.server
-status: Proposed
+status: Accepted
 created: 2026-07-15T06:57:19Z
 deciders: maintainer
-tags: [bonsai, mlx, proposed, quantization, qwen3-5, serving]
+tags: [bonsai, mlx, quantization, qwen3-5, serving]
 id: adr-004
 project_id: lm-based
 doc_uuid: 8a9eab60-546f-426b-9c04-8928a407ee7b

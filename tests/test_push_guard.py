@@ -131,3 +131,19 @@ esac
         hook = self.directory / ".git/hooks/pre-push"
         self.assertIn("check-branch-not-merged.sh", hook.read_text())
         self.assertIn("core.hooksPath", result.stderr)
+
+    def test_installer_is_quiet_when_hooks_path_is_the_repo_default(self) -> None:
+        # Overriding core.hooksPath with the repo's own hooks directory is a
+        # legitimate way to defeat a hostile global setting; git runs hooks
+        # there, so the installer must succeed without a hooksPath warning.
+        subprocess.run(["git", "init", "-q", str(self.directory)], check=True)
+        subprocess.run(["git", "config", "core.hooksPath", ".git/hooks"],
+                       cwd=self.directory, env=self.env, check=True)
+        result = subprocess.run(
+            ["/bin/bash", str(ROOT / "scripts/install-hooks.sh")],
+            cwd=self.directory, env=self.env, text=True, capture_output=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        hook = self.directory / ".git/hooks/pre-push"
+        self.assertIn("check-branch-not-merged.sh", hook.read_text())
+        self.assertNotIn("core.hooksPath", result.stderr)

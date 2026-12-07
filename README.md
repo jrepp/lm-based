@@ -134,6 +134,8 @@ The full stack, including Tailscale, Telegram, and cloud routing, is drawn in
 
 ## Contributing
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide. In short:
+
 - Generated files are never edited by hand: `llama-swap.yaml`,
   `clawrouter.json`, and `.runtime/`. Change the inputs and regenerate.
 - To add a model, follow the checklist and sidecar schema in
@@ -141,3 +143,9 @@ The full stack, including Tailscale, Telegram, and cloud routing, is drawn in
 - Checks: `uv run --frozen python -m unittest discover -s tests`,
   `go test ./...`, `./route-config.py --validate`, and
   `pre-commit run --all-files`.
+
+---
+
+## License
+
+Distributed under the [MIT License](LICENSE).
