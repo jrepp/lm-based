@@ -70,7 +70,7 @@ def profile_defaults(profile: str, model_name: str) -> dict[str, object]:
 
     if profile == "qwen4":
         # A 252K-token retrieval smoke test passed on the 128 GB host.
-        defaults.update({"ctx_size": 262144, "batch_size": 1024, "ubatch_size": 256})
+        defaults.update({"ctx_size": 262144, "batch_size": 1024, "ubatch_size": 256, "reasoning_effort": "xhigh"})
 
     if profile == "gemma4":
         # Gemma 4 uses hybrid attention (local sliding-window + global layers).

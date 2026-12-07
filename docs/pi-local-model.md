@@ -108,6 +108,10 @@ Each model's `contextWindow` is its profile's `ctx_size`, capped at the sidecar'
 pi-local also reads the `n_ctx` the server actually allocated (via llama-swap's
 `/upstream/<slug>/props`) and uses it when smaller.
 
+Qwen4 defaults to `xhigh` reasoning effort in the server and in new Pi settings.
+Pi's per-model thinking level can be changed, and an existing per-model preference
+is preserved on later launches.
+
 `/v1/models` lists every configured model; `/running` says which are in memory. The
 bootstrap joins the two:
 
