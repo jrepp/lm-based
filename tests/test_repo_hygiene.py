@@ -170,11 +170,36 @@ class SidecarValidationTests(unittest.TestCase):
         spec.loader.exec_module(self.route_config)
 
     def record(self, script: str | None) -> dict:
+        # A complete, valid sidecar: every field the validator requires, so
+        # mutation tests below can remove one thing and see exactly one error.
         return {
             "_index_path": "models/Example.gguf.json",
             "schema_version": 1,
-            "artifact": {"filename": "Example.gguf"},
-            "model": {"slug": "example", "kind": "chat", "context_length": 32768},
+            "recorded_at": "2026-01-01",
+            "artifact": {
+                "filename": "Example.gguf",
+                "local_path": "Example.gguf",
+                "format": "gguf",
+                "size_bytes": None,
+                "sha256": None,
+            },
+            "model": {
+                "slug": "example",
+                "family": "Example",
+                "name": "Example",
+                "canonical_model_card": "https://huggingface.co/example/Example",
+                "kind": "chat",
+                "context_length": 32768,
+            },
+            "source": {
+                "publisher": "example",
+                "provenance_status": "planned_download",
+            },
+            "download": {
+                "provider": "huggingface",
+                "repo_id": "example/Example",
+                "filename": "Example.gguf",
+            },
             "launcher": {"profile": "generic", "script": script},
         }
 
@@ -212,6 +237,65 @@ class SidecarValidationTests(unittest.TestCase):
         # The generic profile is capped by the launcher instead.
         record["launcher"]["profile"] = "generic"
         self.assertEqual([i for i in self.route_config.validate_records([record]) if i.severity == "error"], [])
+
+    def test_verified_provenance_requires_checked_sha256(self) -> None:
+        # A sidecar shipped "verified" with sha256 null and the artifact was
+        # never checksummed (fixed in PR #24). The label must not outrun the check.
+        record = self.record("run-server.py")
+        record["source"]["provenance_status"] = "verified"
+        messages = [i.message for i in self.route_config.validate_records([record]) if i.severity == "error"]
+        self.assertTrue(any("requires artifact.sha256" in m for m in messages))
+        record["artifact"]["sha256"] = "0" * 64
+        record["artifact"]["size_bytes"] = 1
+        self.assertEqual([i for i in self.route_config.validate_records([record]) if i.severity == "error"], [])
+
+    def test_provenance_status_must_be_known(self) -> None:
+        record = self.record("run-server.py")
+        record["source"]["provenance_status"] = "probably"
+        messages = [i.message for i in self.route_config.validate_records([record]) if i.severity == "error"]
+        self.assertTrue(any("source.provenance_status" in m for m in messages))
+
+    def test_checksum_fields_are_set_together(self) -> None:
+        record = self.record("run-server.py")
+        record["artifact"]["sha256"] = "0" * 64  # size_bytes stays null
+        messages = [i.message for i in self.route_config.validate_records([record]) if i.severity == "error"]
+        self.assertTrue(any("sha256 and artifact.size_bytes must be set together" in m for m in messages))
+
+    def test_artifact_format_and_mlx_anchor_are_enforced(self) -> None:
+        record = self.record("run-server.py")
+        record["artifact"]["format"] = "ggufs"  # typo silently defaulted to gguf
+        messages = [i.message for i in self.route_config.validate_records([record]) if i.severity == "error"]
+        self.assertTrue(any("artifact.format" in m for m in messages))
+
+        record = self.record("run-server.py")
+        record["artifact"]["format"] = "mlx"
+        record["artifact"]["local_path"] = "Example/weights.safetensors"
+        messages = [i.message for i in self.route_config.validate_records([record]) if i.severity == "error"]
+        self.assertTrue(any("config.json" in m for m in messages))
+
+    def test_required_registry_data_is_required(self) -> None:
+        cases = {
+            "recorded_at": lambda r: r.update(recorded_at="2026-1-1"),
+            "model.name": lambda r: r["model"].update(name=""),
+            "model.family": lambda r: r["model"].update(family=None),
+            "model.canonical_model_card": lambda r: r["model"].update(canonical_model_card="huggingface.co/x/y"),
+            "source.publisher": lambda r: r["source"].update(publisher=""),
+            "download.provider": lambda r: r.update(download={}),
+            "artifact.local_path": lambda r: r["artifact"].update(local_path=None),
+            "launcher.profile": lambda r: r["launcher"].update(profile=None),
+        }
+        for field, mutate in cases.items():
+            with self.subTest(field=field):
+                record = self.record("run-server.py")
+                mutate(record)
+                errors = [i.message for i in self.route_config.validate_records([record]) if i.severity == "error"]
+                self.assertTrue(any(field in m for m in errors), f"no error mentioning {field}: {errors}")
+
+    def test_launcher_profile_must_be_known(self) -> None:
+        record = self.record("run-server.py")
+        record["launcher"]["profile"] = "qwn4"  # typo: falls back to generic defaults
+        messages = [i.message for i in self.route_config.validate_records([record]) if i.severity == "error"]
+        self.assertTrue(any("not a known profile" in m for m in messages))
 
 if __name__ == "__main__":
     unittest.main()

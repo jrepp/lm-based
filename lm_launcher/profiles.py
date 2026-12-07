@@ -49,6 +49,33 @@ def infer_profile(model_name: str, requested: str) -> str:
     return "generic"
 
 
+# Every serving profile this repo knows: the names infer_profile() can return,
+# the profiles profile_defaults() has explicit branches for, plus "generic".
+# Sidecar validation (route-config.py) rejects profiles outside this set, so
+# keep it in sync when adding a profile (tests/test_model_registry.py covers
+# drift against the real sidecars).
+KNOWN_PROFILES: frozenset[str] = frozenset({
+    "generic",
+    "gemma4",
+    "glm-ocr",
+    "mlx-bonsai",
+    "mlx-kev",
+    "mlx-qwen3-tts",
+    "ouro",
+    "qwen2.5-coder-transformers",
+    "qwen3-coder-480b",
+    "qwen3-coder-480b-mlx",
+    "qwen3-coder-next",
+    "qwen3.5",
+    "qwen3.5-122b",
+    "qwen3.6",
+    "qwen3.6-mtp",
+    "qwen3.8",
+    "qwen3.8-mtp",
+    "qwen4",
+})
+
+
 def profile_defaults(profile: str, model_name: str) -> dict[str, object]:
     defaults: dict[str, object] = {
         "ctx_size": 262144,

@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import socket
 import sys
 from dataclasses import dataclass
@@ -37,7 +38,7 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 from lm_launcher.model_index import load_model_records
-from lm_launcher.profiles import profile_defaults
+from lm_launcher.profiles import KNOWN_PROFILES, profile_defaults
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODELS_DIR = PROJECT_ROOT / "models"
@@ -161,6 +162,9 @@ def _docker_base(port: int) -> str:
 # ---------------------------------------------------------------------------
 
 MODEL_KINDS = ("chat", "decision", "ocr", "embedding", "speech")
+ARTIFACT_FORMATS = ("gguf", "safetensors", "mlx")
+PROVENANCE_STATUSES = ("user_reported", "planned_download", "verified")
+DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 @dataclass
@@ -191,8 +195,72 @@ def validate_records(records: list[dict[str, Any]]) -> list[Issue]:
 
         if not artifact.get("filename"):
             issues.append(Issue("error", f"{src}: missing artifact.filename"))
-        if not launcher.get("profile"):
-            issues.append(Issue("warning", f"{src}: missing launcher.profile"))
+
+        # --- Required registry data -------------------------------------
+        # A sidecar missing any of these serves through silent fallbacks
+        # (generic defaults, unverified provenance, unroutable downloads)
+        # instead of failing loudly; the model-addition checklist exists to
+        # prevent it, these checks make the checklist stick.
+        if not model.get("name"):
+            issues.append(Issue("error", f"{src}: missing model.name"))
+        if not model.get("family"):
+            issues.append(Issue("error", f"{src}: missing model.family"))
+        card = model.get("canonical_model_card")
+        if not isinstance(card, str) or not card.startswith("https://"):
+            issues.append(Issue("error", f"{src}: model.canonical_model_card must be an https:// URL"))
+
+        recorded = record.get("recorded_at")
+        if not isinstance(recorded, str) or not DATE_RE.fullmatch(recorded):
+            issues.append(Issue("error", f"{src}: recorded_at must be a YYYY-MM-DD date"))
+
+        source = record.get("source", {})
+        if not source.get("publisher"):
+            issues.append(Issue("error", f"{src}: missing source.publisher"))
+        provenance = source.get("provenance_status")
+        if provenance not in PROVENANCE_STATUSES:
+            issues.append(
+                Issue("error", f"{src}: source.provenance_status must be one of {', '.join(PROVENANCE_STATUSES)}, got {provenance!r}")
+            )
+
+        sha256 = artifact.get("sha256")
+        size_bytes = artifact.get("size_bytes")
+        if provenance == "verified" and not sha256:
+            # AGENTS.md invariant: "verified" means the sha256 was actually checked.
+            issues.append(Issue("error", f"{src}: provenance_status 'verified' requires artifact.sha256 to be checked"))
+        if bool(sha256) != bool(size_bytes):
+            issues.append(Issue("error", f"{src}: artifact.sha256 and artifact.size_bytes must be set together"))
+
+        artifact_format = artifact.get("format")
+        if artifact_format not in ARTIFACT_FORMATS:
+            issues.append(
+                Issue("error", f"{src}: artifact.format must be one of {', '.join(ARTIFACT_FORMATS)}, got {artifact_format!r}")
+            )
+
+        local_path = artifact.get("local_path")
+        if not local_path:
+            issues.append(Issue("error", f"{src}: missing artifact.local_path"))
+        elif artifact_format == "mlx" and not str(local_path).endswith("config.json"):
+            issues.append(
+                Issue("error", f"{src}: MLX artifacts anchor at the model directory's config.json (artifact.local_path)")
+            )
+
+        download = record.get("download", {})
+        if not download.get("provider"):
+            issues.append(Issue("error", f"{src}: missing download.provider"))
+        elif download.get("provider") == "huggingface" and not (
+            download.get("repo_id") and (download.get("filename") or download.get("filenames") or download.get("snapshot"))
+        ):
+            issues.append(
+                Issue("error", f"{src}: huggingface downloads require download.repo_id plus filename, filenames, or snapshot")
+            )
+
+        profile = launcher.get("profile")
+        if not profile:
+            issues.append(Issue("error", f"{src}: missing launcher.profile"))
+        elif profile not in KNOWN_PROFILES:
+            issues.append(
+                Issue("error", f"{src}: launcher.profile {profile!r} is not a known profile (see KNOWN_PROFILES in lm_launcher/profiles.py)")
+            )
         # Repo-relative so sidecars survive clones and renames (absolute paths went stale twice).
         if launcher.get("script") != "run-server.py":
             issues.append(Issue("error", f"{src}: launcher.script must be \"run-server.py\", got {launcher.get('script')!r}"))
@@ -215,8 +283,6 @@ def validate_records(records: list[dict[str, Any]]) -> list[Issue]:
                     f"{src}: profile {profile!r} requests ctx_size {requested} above the native {native}",
                 ))
 
-        local_path = artifact.get("local_path")
-        artifact_format = artifact.get("format", "gguf")
         if local_path:
             p = Path(local_path)
             candidates = [p] if p.is_absolute() else [PROJECT_ROOT / p, PROJECT_ROOT / "artifacts" / p]
