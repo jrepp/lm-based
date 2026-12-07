@@ -41,7 +41,7 @@
     "Unsloth publishes no plain Q6_K for this model; UD-Q6_K is the dynamic-quant equivalent (~22GB class).",
     "Same architecture family as the validated qwen3.6 profile; ctx held at 131072 until Metal first-token coherence is confirmed.",
     "Expected ~20-24 tok/s dense; roughly doubled by draft-MTP speculative decoding.",
-    "MTP-preserved quant available for draft-MTP (MTP/mtp-Qwen3.8-27B-Q4_0.gguf); add a dedicated MTP sidecar after validating the base artifact.",
+    "MTP-preserved quant available for draft-MTP (Qwen3.8-27B-MTP-Q4_0/mtp-Qwen3.8-27B-Q4_0.gguf); add a dedicated MTP sidecar after validating the base artifact.",
     "Vision requires an mmproj file (mmproj-BF16/mmproj-F16 in the repo); launcher mmproj wiring is pending.",
     "Verify size and sha256 locally before flipping provenance_status to verified."
   ]

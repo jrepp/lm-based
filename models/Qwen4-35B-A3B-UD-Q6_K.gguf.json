@@ -3,7 +3,7 @@
   "recorded_at": "2026-12-06",
   "artifact": {
     "filename": "Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
-    "local_path": "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
+    "local_path": "Qwen4-35B-A3B-UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
     "format": "gguf",
     "quantization": "UD-Q6_K",
     "size_bytes": 29186981984,
@@ -29,13 +29,17 @@
       "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
       "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf"
     ],
-    "revision": "85a51187d937d87d799be9a10fa30732ee31432c"
+    "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+    "local_files": {
+      "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf": "Qwen4-35B-A3B-UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
+      "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf": "Qwen4-35B-A3B-UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf"
+    }
   },
   "launcher": {
     "script": "run-server.py",
     "profile": "qwen4",
     "recommended_env": {
-      "MODEL_FILE": "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
+      "MODEL_FILE": "Qwen4-35B-A3B-UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
       "PROFILE": "qwen4"
     }
   },

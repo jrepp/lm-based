@@ -3,7 +3,7 @@
   "recorded_at": "2026-10-13",
   "artifact": {
     "filename": "GLM-OCR-Q8_0.gguf",
-    "local_path": "GLM-OCR-Q8_0.gguf",
+    "local_path": "GLM-OCR-Q8_0/GLM-OCR-Q8_0.gguf",
     "format": "gguf",
     "quantization": "Q8_0",
     "size_bytes": null,
@@ -25,15 +25,22 @@
   "download": {
     "provider": "huggingface",
     "repo_id": "ggml-org/GLM-OCR-GGUF",
-    "filenames": ["GLM-OCR-Q8_0.gguf", "mmproj-GLM-OCR-Q8_0.gguf"],
-    "revision": "964d28c9e3c3330b0f322235abefdcdd29116eb7"
+    "filenames": [
+      "GLM-OCR-Q8_0.gguf",
+      "mmproj-GLM-OCR-Q8_0.gguf"
+    ],
+    "revision": "964d28c9e3c3330b0f322235abefdcdd29116eb7",
+    "local_files": {
+      "GLM-OCR-Q8_0.gguf": "GLM-OCR-Q8_0/GLM-OCR-Q8_0.gguf",
+      "mmproj-GLM-OCR-Q8_0.gguf": "GLM-OCR-Q8_0/mmproj-GLM-OCR-Q8_0.gguf"
+    }
   },
   "launcher": {
     "script": "run-server.py",
     "profile": "glm-ocr",
     "recommended_env": {
-      "MODEL_FILE": "GLM-OCR-Q8_0.gguf",
-      "MMPROJ": "mmproj-GLM-OCR-Q8_0.gguf",
+      "MODEL_FILE": "GLM-OCR-Q8_0/GLM-OCR-Q8_0.gguf",
+      "MMPROJ": "GLM-OCR-Q8_0/mmproj-GLM-OCR-Q8_0.gguf",
       "PROFILE": "glm-ocr"
     }
   },

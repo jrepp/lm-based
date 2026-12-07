@@ -32,6 +32,27 @@ class DownloadDestinationTests(unittest.TestCase):
                         self.assertEqual(Path(fetch.call_args.kwargs["local_dir"]), expected)
                         self.assertEqual((root / "README.md").read_text(), "project readme")
 
+    def test_mapped_downloads_use_model_folders_and_preserve_existing_files(self):
+        record = {"model": {"slug": "model"}, "artifact": {"local_path": "organized/a.gguf"},
+                  "download": {"provider": "huggingface", "repo_id": "example/model",
+                               "filenames": ["upstream/a.gguf", "upstream/b.gguf"],
+                               "local_files": {"upstream/a.gguf": "organized/a.gguf",
+                                               "upstream/b.gguf": "organized/b.gguf"}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp)
+            def fetch(**kwargs):
+                path = Path(kwargs["local_dir"]) / kwargs["filename"]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(kwargs["filename"])
+                return str(path)
+            with patch.object(download_model, "hf_hub_download", side_effect=fetch) as download:
+                paths = download_model.download_record(record, dest, None)
+                self.assertEqual([p.relative_to(dest).as_posix() for p in paths],
+                                 ["organized/a.gguf", "organized/b.gguf"])
+                self.assertEqual(paths[0].read_text(), "upstream/a.gguf")
+                download_model.download_record(record, dest, None)
+                self.assertEqual(download.call_count, 2)
+
     def test_explicit_output_overrides_sidecar_destination(self):
         record = json.loads((download_model.INDEX_DIR /
             "Qwen3-Coder-480B-A35B-Instruct-UD-Q4_K_XL.gguf.json").read_text())

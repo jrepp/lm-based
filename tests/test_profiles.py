@@ -92,7 +92,7 @@ class Qwen38ProfileTests(unittest.TestCase):
 class Qwen38MtpProfileTests(unittest.TestCase):
     def test_infer_profile_prefers_mtp_variant(self) -> None:
         self.assertEqual(
-            infer_profile("MTP/mtp-Qwen3.8-27B-Q4_0.gguf", "auto"), "qwen3.8-mtp"
+            infer_profile("Qwen3.8-27B-MTP-Q4_0/mtp-Qwen3.8-27B-Q4_0.gguf", "auto"), "qwen3.8-mtp"
         )
 
     def test_explicit_profile_passthrough(self) -> None:
