@@ -204,6 +204,13 @@ class ServerSettings(BaseSettings):
                 mlx_model_env = recommended_env.get("MLX_MODEL")
                 if mlx_model_env:
                     self.mlx_model = mlx_model_env
+            if self.model_draft is None and recommended_env.get("MODEL_DRAFT"):
+                draft = Path(recommended_env["MODEL_DRAFT"])
+                if not draft.is_absolute():
+                    project_relative = _PROJECT_ROOT / draft
+                    artifacts_relative = self.model_dir / draft
+                    draft = project_relative if project_relative.exists() else artifacts_relative
+                self.model_draft = draft
             if self.mmproj is None and recommended_env.get("MMPROJ"):
                 projector = Path(recommended_env["MMPROJ"])
                 if not projector.is_absolute():

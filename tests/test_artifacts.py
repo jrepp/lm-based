@@ -39,6 +39,16 @@ class ArtifactResolutionTests(unittest.TestCase):
         self.assertTrue(artifact_present(record, self.root, self.root / "artifacts"))
         self.assertFalse(artifact_present({"artifact": {}}, self.root))
 
+    def test_mapped_artifact_requires_all_shards(self) -> None:
+        record = {"artifact": {"local_path": "m/a.gguf"},
+                  "download": {"local_files": {"a": "m/a.gguf", "b": "m/b.gguf"}}}
+        folder = self.root / "artifacts" / "m"
+        folder.mkdir()
+        (folder / "a.gguf").write_text("a")
+        self.assertFalse(artifact_present(record, self.root, self.root / "artifacts"))
+        (folder / "b.gguf").write_text("b")
+        self.assertTrue(artifact_present(record, self.root, self.root / "artifacts"))
+
     def test_mlx_ids_cover_both_layouts(self) -> None:
         models = self.root / "models"
         models.mkdir()

@@ -43,4 +43,7 @@ def record_artifact_path(record: dict[str, Any], root: Path = ROOT, artifacts: P
 
 def artifact_present(record: dict[str, Any], root: Path = ROOT, artifacts: Path | None = None) -> bool:
     path = record_artifact_path(record, root, artifacts)
-    return path is not None and path.exists()
+    if path is None or not path.exists():
+        return False
+    local_files = (record.get("download") or {}).get("local_files", {})
+    return all(resolve_artifact(local, root, artifacts).is_file() for local in local_files.values())

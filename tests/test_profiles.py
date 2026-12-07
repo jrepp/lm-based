@@ -5,6 +5,14 @@ import unittest
 from lm_launcher.profiles import infer_profile, profile_defaults
 
 
+class Qwen4ProfileTests(unittest.TestCase):
+    def test_qwen4_uses_tested_context(self) -> None:
+        model = "Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf"
+        profile = infer_profile(model, "auto")
+        self.assertEqual(profile, "qwen4")
+        self.assertEqual(profile_defaults(profile, model)["ctx_size"], 262144)
+
+
 class GlmOcrProfileTests(unittest.TestCase):
     def test_infer_profile_from_model_name(self) -> None:
         self.assertEqual(infer_profile("GLM-OCR-Q8_0.gguf", "auto"), "glm-ocr")
@@ -84,7 +92,7 @@ class Qwen38ProfileTests(unittest.TestCase):
 class Qwen38MtpProfileTests(unittest.TestCase):
     def test_infer_profile_prefers_mtp_variant(self) -> None:
         self.assertEqual(
-            infer_profile("MTP/mtp-Qwen3.8-27B-Q4_0.gguf", "auto"), "qwen3.8-mtp"
+            infer_profile("Qwen3.8-27B-MTP-Q4_0/mtp-Qwen3.8-27B-Q4_0.gguf", "auto"), "qwen3.8-mtp"
         )
 
     def test_explicit_profile_passthrough(self) -> None:

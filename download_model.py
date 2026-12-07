@@ -81,6 +81,34 @@ def download_record(record: dict, output_dir: Path | None, token: str | None) ->
         requested_files = [download["filename"]] if download.get("filename") else []
     revision = download.get("revision")
     artifact = record.get("artifact", {})
+    # Some Hub paths are shared quantization folders; keep the public filename
+    # separate from the model-specific destination on disk.
+    local_files = download.get("local_files")
+    if local_files:
+        if set(local_files) != set(requested_files):
+            raise SystemExit("local_files must map every requested file")
+        destination_root = output_dir or artifacts_dir(ROOT)
+        stage_root = destination_root / ".cache" / "model-download" / (record_slug(record) or "model")
+        paths = []
+        for filename in requested_files:
+            relative = Path(local_files[filename])
+            if relative.is_absolute() or ".." in relative.parts:
+                raise SystemExit("local_files destinations must be relative and stay inside the destination")
+            destination = destination_root / relative
+            if destination.is_file():
+                paths.append(destination)
+                continue
+            path = Path(hf_hub_download(
+                repo_id=repo_id, filename=filename, repo_type=repo_type,
+                revision=revision, local_dir=str(stage_root), token=token,
+            ))
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if destination.exists() or destination.is_symlink():
+                raise SystemExit(f"destination already exists: {destination}")
+            path.rename(destination)
+            paths.append(destination)
+        return paths
+
     explicit_local_dir = download.get("local_dir")
     local_path = Path(artifact["local_path"])
     is_snapshot = download.get("snapshot") or download.get("type") == "snapshot"

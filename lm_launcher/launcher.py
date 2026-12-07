@@ -89,10 +89,16 @@ def build_args(settings: ServerSettings) -> list[str]:
     args.append("--cont-batching" if settings.enable_cont_batching else "--no-cont-batching")
     args.append("--context-shift" if settings.enable_context_shift else "--no-context-shift")
     args.append("--kv-offload" if settings.enable_kv_offload else "--no-kv-offload")
-    args.append("--mmap" if settings.enable_mmap else "--no-mmap")
+    if settings.profile == "qwen4":
+        load_mode = "mmap" if settings.enable_mmap else "none"
+        if settings.enable_mlock:
+            load_mode = "mmap+mlock" if settings.enable_mmap else "mlock"
+        args.extend(["--load-mode", load_mode])
+    else:
+        args.append("--mmap" if settings.enable_mmap else "--no-mmap")
     args.append("--repack" if settings.enable_repack else "--no-repack")
 
-    if settings.enable_mlock:
+    if settings.enable_mlock and settings.profile != "qwen4":
         args.append("--mlock")
     if settings.enable_swa_full:
         args.append("--swa-full")
