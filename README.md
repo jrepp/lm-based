@@ -24,8 +24,16 @@ You need [uv](https://docs.astral.sh/uv/) and `llama-server`
 
 ```bash
 git clone https://github.com/jrepp/lm-based && cd lm-based
+./up setup      # init + doctor + pull, then start llama-swap
+```
+
+`./up setup` sizes a starter model set to this Mac's memory, checks
+prerequisites and memory, downloads the enabled models, and starts
+llama-swap in tmux. Step by step, the same flow is:
+
+```bash
 ./up init      # pick a starter model set for this Mac's memory
-./up doctor    # check prerequisites, downloads, and memory
+./up doctor    # check prerequisites, downloads, memory, and the running host
 ./up pull      # download the enabled models (Hugging Face)
 ./up           # start llama-swap in a tmux session
 ```
@@ -85,6 +93,12 @@ Weights download to `artifacts/` (set `MODEL_DIR` in `.env` to use another
 disk). To run one model directly on `:8001` without the proxy, use
 `./up <slug>` or `MODEL_SLUG=<slug> ./run-server.py`.
 
+`./up doctor` checks more than prerequisites. It also flags generated config
+that drifted from the policy and sidecars, model services still running from
+another checkout of this repo, and a decision model that is not being served
+each with the command that fixes it. For a memory and orphan-server audit,
+run `just host-doctor`.
+
 ---
 
 ## Clients
@@ -120,7 +134,7 @@ The full stack, including Tailscale, Telegram, and cloud routing, is drawn in
 
 | Path | Role |
 | --- | --- |
-| `up` | Front door: `init`, `doctor`, `pull`, and the tmux services |
+| `up` | Front door: `setup`, `init`, `doctor`, `pull`, and the tmux services |
 | `models/*.json` | Sidecar registry: artifacts, upstream cards, launcher profiles |
 | `serve-policy.yaml` | Shared default policy: ports, enabled models, model groups |
 | `serve-policy.local.yaml` | This host's overrides (gitignored, from `./up init`) |
