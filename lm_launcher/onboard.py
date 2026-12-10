@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -155,7 +156,7 @@ def legacy_root_artifacts(records: dict[str, dict[str, Any]], root: Path = ROOT)
 # ─── init ─────────────────────────────────────────────────────────────────────
 
 
-def init(preset_name: str | None = None, force: bool = False, out=sys.stdout) -> int:
+def init(preset_name: str | None = None, force: bool = False, out=sys.stdout, show_next: bool = True) -> int:
     memory = host_memory_bytes()
     memory_gb = memory / GiB if memory else 0.0
     if preset_name:
@@ -183,10 +184,11 @@ def init(preset_name: str | None = None, force: bool = False, out=sys.stdout) ->
         shutil.copyfile(ROOT / ".env.example", env_path)
         print("wrote .env from .env.example", file=out)
 
-    print("\nnext:", file=out)
-    print("  ./up doctor   # check prerequisites and memory", file=out)
-    print("  ./up pull     # download the enabled models", file=out)
-    print("  ./up          # start llama-swap", file=out)
+    if show_next:
+        print("\nnext:", file=out)
+        print("  ./up doctor   # check prerequisites and memory", file=out)
+        print("  ./up pull     # download the enabled models", file=out)
+        print("  ./up          # start llama-swap", file=out)
     return 0
 
 
@@ -309,13 +311,172 @@ def _memory_check(policy: dict[str, Any], enabled_records: dict[str, dict[str, A
 
 
 def doctor(out=sys.stdout) -> int:
-    checks = doctor_checks()
+    checks = doctor_checks() + runtime_checks()
     width = max(len(c.name) for c in checks)
     for check in checks:
         print(f"{check.status:4s}  {check.name:{width}s}  {check.detail}", file=out)
     failed = [c for c in checks if c.status == "fail"]
     print(f"\n{len(failed)} problem(s)" if failed else "\nready", file=out)
     return 1 if failed else 0
+
+
+# ─── setup ─────────────────────────────────────────────────────────────────────
+
+
+def setup(out=sys.stdout) -> int:
+    """One command for a new host: init when needed, doctor, pull.
+
+    `up` starts the swap service after setup returns 0.
+    """
+    if LOCAL_POLICY_PATH.exists():
+        print(f"kept {LOCAL_POLICY_PATH.name} (already initialized)", file=out)
+    elif init(out=out, show_next=False) != 0:
+        return 1
+    if doctor(out=out) != 0:
+        print("\nfix the problems above, then run ./up setup again", file=out)
+        return 1
+    return pull()
+
+
+# ─── runtime checks ───────────────────────────────────────────────────────────
+
+# Generated runtime config and the declarations they are built from.
+_GENERATED = (
+    "llama-swap.yaml",
+    ".runtime/tmux/generated/llama-swap.yaml",
+    "clawrouter.json",
+)
+
+_CHECKOUT_PATH = re.compile(r"(/[^\s'\"]*/lm-based[^/\s'\"]*)")
+
+
+def _declaration_sources(root: Path) -> list[Path]:
+    sources = [root / "serve-policy.yaml", root / "serve-policy.local.yaml"]
+    sources.extend(sorted((root / "models").glob("*.json")))
+    return sources
+
+
+def stale_generations(root: Path = ROOT) -> list[tuple[Path, list[Path]]]:
+    """Existing generated config older than a declaration it is built from."""
+    sources = _declaration_sources(root)
+    drifted: list[tuple[Path, list[Path]]] = []
+    for name in _GENERATED:
+        generated = root / name
+        if not generated.exists():
+            continue
+        stamp = generated.stat().st_mtime
+        newer = [path for path in sources if path.exists() and path.stat().st_mtime > stamp]
+        if newer:
+            drifted.append((generated, newer))
+    return drifted
+
+
+def foreign_checkouts(command: str, root: Path = ROOT) -> list[str]:
+    """lm-based checkout directories named in a command line that are not `root`."""
+    root_str = str(root)
+    found: list[str] = []
+    for match in _CHECKOUT_PATH.finditer(command):
+        path = match.group(1)
+        if path != root_str and path not in found:
+            found.append(path)
+    return found
+
+
+def _lineage_checkouts(pid: int, processes: dict[int, Any], root: Path) -> list[str]:
+    """Foreign checkout references in a process command or any of its ancestors."""
+    found: list[str] = []
+    current = processes.get(pid)
+    seen: set[int] = set()
+    while current is not None and current.pid not in seen:
+        seen.add(current.pid)
+        for path in foreign_checkouts(current.command, root):
+            if path not in found:
+                found.append(path)
+        current = processes.get(current.ppid) if current.ppid > 1 else None
+    return found
+
+
+def decision_slugs(records: dict[str, dict[str, Any]]) -> set[str]:
+    return {slug for slug, record in records.items() if record.get("model", {}).get("kind") == "decision"}
+
+
+def served_model_ids(url: str, urlopen, timeout: float = 2.0) -> list[str] | None:
+    """Model ids from an OpenAI /v1/models endpoint; None when nothing answers."""
+    try:
+        with urlopen(url, timeout=timeout) as response:
+            payload = json.loads(response.read())
+    except Exception:
+        return None
+    data = payload.get("data", []) if isinstance(payload, dict) else []
+    return [item.get("id", "") for item in data if isinstance(item, dict)]
+
+
+def runtime_checks(root: Path = ROOT, runner=subprocess.run, urlopen=urllib.request.urlopen) -> list[Check]:
+    """Checks against the running host: stale generated config, services started
+    from another checkout, and decision-model wiring. Degrades to nothing when
+    no services are running; never touches a live service."""
+    from lm_launcher import host_doctor
+    from lm_launcher.service_endpoints import swap_listen
+
+    checks: list[Check] = []
+
+    drifted = stale_generations(root)
+    if drifted:
+        names = ", ".join(generated.name for generated, _ in drifted)
+        checks.append(
+            Check(
+                "warn",
+                "generated config",
+                f"{names} older than the policy and sidecars they are built from; "
+                "regenerate: ./route-config.py && ./llama-swap-runner.py config",
+            )
+        )
+
+    try:
+        ps = runner(["ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True).stdout
+        lsof = runner(["lsof", "-nP", "-iTCP", "-sTCP:LISTEN"], capture_output=True, text=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        ps, lsof = "", ""
+    processes = host_doctor.parse_ps(ps)
+    listening = host_doctor.parse_lsof_listen(lsof)
+
+    try:
+        swap_port = int(swap_listen().rsplit(":", 1)[1])
+    except (OSError, ValueError, IndexError):
+        swap_port = 0
+    for port in dict.fromkeys((swap_port, 8001)):
+        if not port:
+            continue
+        for pid, ports in sorted(listening.items()):
+            if port not in ports:
+                continue
+            foreign = _lineage_checkouts(pid, processes, root)
+            if foreign:
+                checks.append(
+                    Check(
+                        "fail",
+                        f"stale service :{port}",
+                        f"pid {pid} listens from another checkout ({', '.join(foreign)}); "
+                        "stop it there, then ./up",
+                    )
+                )
+
+    if swap_port:
+        served = served_model_ids(f"http://127.0.0.1:{swap_port}/v1/models", urlopen)
+        if served is not None:
+            live = sorted(slug for slug in decision_slugs(load_records(root / "models")) if slug in served)
+            if live:
+                checks.append(Check("ok", "decision model", f"served: {', '.join(live)}"))
+            else:
+                checks.append(
+                    Check(
+                        "warn",
+                        "decision model",
+                        "none served; decide_records and client classifiers have no model — "
+                        "enable one in serve-policy.local.yaml, then ./up --restart",
+                    )
+                )
+    return checks
 
 
 # ─── pull ─────────────────────────────────────────────────────────────────────

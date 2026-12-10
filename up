@@ -36,7 +36,7 @@ except ModuleNotFoundError:
 
 
 SESSION = "lm-based"
-COMMANDS = ("init", "doctor", "pull")
+COMMANDS = ("init", "doctor", "pull", "setup")
 ROOT = Path(__file__).resolve().parent
 RUNTIME = ROOT / ".runtime" / "tmux"
 SHIM = ROOT / "support" / "tmux-service-shim"
@@ -76,8 +76,9 @@ def main(argv: list[str] | None = None) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Setup commands:\n"
+            "  ./up setup     init (when needed), doctor, pull, then start llama-swap\n"
             "  ./up init      size a starter model set to this host (serve-policy.local.yaml)\n"
-            "  ./up doctor    check prerequisites, downloaded models, and memory\n"
+            "  ./up doctor    check prerequisites, downloads, memory, and the running host\n"
             "  ./up pull      download the enabled models that are missing\n"
             "\n"
             "Otherwise the target is a service set, service name, or model slug.\n"
@@ -114,6 +115,10 @@ def main(argv: list[str] | None = None) -> int:
         return onboard.doctor()
     if args.target == "pull":
         return onboard.pull()
+    if args.target == "setup":
+        if onboard.setup() != 0:
+            return 1
+        args.target = "swap"
 
     if args.down:
         return stop_session(args.session)

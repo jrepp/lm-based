@@ -20,6 +20,31 @@ def load_up_module() -> types.ModuleType:
     return module
 
 
+class UpSetupTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.up = load_up_module()
+
+    def test_setup_failure_stops_before_services(self) -> None:
+        with mock.patch.object(self.up.onboard, "setup", return_value=1), \
+             mock.patch.object(self.up, "ensure_session") as ensure:
+            self.assertEqual(self.up.main(["setup"]), 1)
+        ensure.assert_not_called()
+
+    def test_setup_success_starts_swap_services(self) -> None:
+        with mock.patch.object(self.up.onboard, "setup", return_value=0) as setup, \
+             mock.patch.object(self.up, "ensure_session") as ensure, \
+             mock.patch.object(self.up, "reconcile_windows") as reconcile, \
+             mock.patch.object(self.up, "start_service", return_value="started") as start, \
+             mock.patch.object(self.up, "print_ensured"), \
+             mock.patch("shutil.which", return_value="/usr/bin/tmux"):
+            self.assertEqual(self.up.main(["setup"]), 0)
+        setup.assert_called_once()
+        ensure.assert_called_once()
+        reconcile.assert_called_once()
+        start.assert_called()
+
+
 class UpResolverTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
