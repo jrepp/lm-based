@@ -107,6 +107,21 @@ class DoctorTests(unittest.TestCase):
         tight = self._checks(policy, records, memory=16 * GiB, present=True, size=10 * GiB)
         self.assertEqual(tight["memory"].status, "fail")  # 20 GB of 12
 
+    def test_duplicate_routing_member_warns_but_healthy_routing_stays_quiet(self) -> None:
+        records = {s: {"artifact": {"format": "gguf"}} for s in ("big", "kev")}
+        groups = {
+            "main": {"swap": True, "members": ["big"]},
+            "dec": {"swap": False, "members": ["kev"]},
+        }
+        policy = {"models": {"enabled": ["big", "kev"]}, "swap": {"routing": {"router": {"settings": {"groups": groups}}}}}
+        clean = self._checks(policy, records)
+        self.assertNotIn("routing", clean)
+        groups["small"] = {"swap": False, "members": ["kev"]}
+        dup = self._checks(policy, records)
+        self.assertEqual(dup["routing"].status, "warn")
+        self.assertIn("kev", dup["routing"].detail)
+        self.assertIn("dec", dup["routing"].detail)
+
     def test_artifact_bytes_sums_gguf_shards(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             d = Path(temporary)

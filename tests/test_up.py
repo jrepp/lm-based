@@ -154,7 +154,10 @@ class UpResolverTests(unittest.TestCase):
             [
                 mock.call(
                     ["new-session", "-d", "-s", "test-session", "-n", "control", "/bin/zsh", "-l"]
-                )
+                ),
+                mock.call(
+                    ["set-window-option", "-t", "test-session:control", "automatic-rename", "off"]
+                ),
             ],
         )
 
@@ -168,8 +171,16 @@ class UpResolverTests(unittest.TestCase):
             action = self.up.start_service("test-session", service, restart=False)
 
         self.assertEqual(action, "kept")
-        run_tmux.assert_called_once_with(
-            ["set-window-option", "-t", "test-session:demo", "remain-on-exit", "on"]
+        self.assertEqual(
+            run_tmux.call_args_list,
+            [
+                mock.call(
+                    ["set-window-option", "-t", "test-session:demo", "remain-on-exit", "on"]
+                ),
+                mock.call(
+                    ["set-window-option", "-t", "test-session:demo", "automatic-rename", "off"]
+                ),
+            ],
         )
 
     def test_dead_service_is_respawned(self) -> None:
@@ -182,9 +193,13 @@ class UpResolverTests(unittest.TestCase):
             action = self.up.start_service("test-session", service, restart=False)
 
         self.assertEqual(action, "restarted")
-        self.assertEqual(run_tmux.call_count, 2)
+        self.assertEqual(run_tmux.call_count, 3)
         args = run_tmux.call_args_list[1].args[0]
         self.assertEqual(args[:4], ["respawn-window", "-k", "-t", "test-session:demo"])
+        self.assertEqual(
+            run_tmux.call_args_list[2].args[0],
+            ["set-window-option", "-t", "test-session:demo", "automatic-rename", "off"],
+        )
 
     def test_live_restart_terminates_managed_group_before_replacing_pane(self) -> None:
         service = self.up.Service(name="demo", command="sleep 10", description="demo")
@@ -197,7 +212,8 @@ class UpResolverTests(unittest.TestCase):
         ):
             self.assertEqual(self.up.start_service("test-session", service, restart=True), "restarted")
         self.assertEqual(calls[0], ((123,), {"timeout": 10.0}))
-        self.assertEqual(calls[-1][:2], ["respawn-window", "-k"])
+        self.assertEqual(calls[-2][:2], ["respawn-window", "-k"])
+        self.assertEqual(calls[-1], ["set-window-option", "-t", "test-session:demo", "automatic-rename", "off"])
 
     def test_window_state_ignores_malformed_tmux_rows(self) -> None:
         completed = subprocess.CompletedProcess(
@@ -229,7 +245,20 @@ class UpResolverTests(unittest.TestCase):
             self.up.reconcile_windows("test-session", plan)
 
         terminate.assert_called_once_with(3)
-        run_tmux.assert_called_once_with(["kill-window", "-t", "test-session:stale"])
+        self.assertEqual(
+            run_tmux.call_args_list[-1],
+            mock.call(["kill-window", "-t", "test-session:stale"]),
+        )
+        # Planned windows are pinned in place so a rename can never turn them
+        # into reconcile casualties.
+        self.assertEqual(
+            run_tmux.call_args_list[0],
+            mock.call(["set-window-option", "-t", "test-session:control", "automatic-rename", "off"]),
+        )
+        self.assertEqual(
+            run_tmux.call_args_list[1],
+            mock.call(["set-window-option", "-t", "test-session:demo", "automatic-rename", "off"]),
+        )
 
     def test_down_terminates_window_and_registered_process_groups(self) -> None:
         states = {

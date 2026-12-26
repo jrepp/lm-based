@@ -25,7 +25,8 @@ class ServerSettingsModelIndexTests(unittest.TestCase):
             with self.subTest(mmap=mmap, mlock=mlock):
                 settings = ServerSettings(model_slug="qwen4-35b-a3b-ud-q6k", enable_mmap=mmap,
                                           enable_mlock=mlock, enable_run_capture=False)
-                args = build_args(settings)
+                with mock.patch("lm_launcher.launcher.server_supports_flag", return_value=True):
+                    args = build_args(settings)
                 self.assertEqual(args[args.index("--load-mode") + 1], expected)
                 self.assertNotIn("--mlock", args)
 
@@ -79,8 +80,56 @@ class ServerSettingsModelIndexTests(unittest.TestCase):
             kwargs = {"reasoning_effort": effort} if effort else {}
             settings = ServerSettings(model_slug="qwen4-35b-a3b-ud-q6k",
                                       enable_run_capture=False, **kwargs)
-            args = build_args(settings)
+            with mock.patch("lm_launcher.launcher.server_supports_flag", return_value=True):
+                args = build_args(settings)
             self.assertEqual(args[args.index("--reasoning-effort") + 1], effort or "xhigh")
+
+    def test_reasoning_effort_is_dropped_when_binary_lacks_the_flag(self) -> None:
+        from lm_launcher.launcher import build_args
+
+        settings = ServerSettings(model_slug="qwen4-35b-a3b-ud-q6k", enable_run_capture=False)
+        with mock.patch("lm_launcher.launcher.server_supports_flag", return_value=False):
+            args = build_args(settings)
+        self.assertNotIn("--reasoning-effort", args)
+
+    def test_load_mode_falls_back_to_standard_mmap_mlock_flags(self) -> None:
+        from lm_launcher.launcher import build_args
+
+        settings = ServerSettings(
+            model_slug="qwen4-35b-a3b-ud-q6k",
+            enable_mmap=False,
+            enable_mlock=True,
+            enable_run_capture=False,
+        )
+        with mock.patch("lm_launcher.launcher.server_supports_flag", return_value=False):
+            args = build_args(settings)
+        self.assertNotIn("--load-mode", args)
+        self.assertNotIn("--reasoning-effort", args)
+        self.assertIn("--no-mmap", args)
+        self.assertIn("--mlock", args)
+
+    def test_server_supports_flag_probes_help_text(self) -> None:
+        from lm_launcher import launcher
+
+        def fake_run(argv, **_kwargs):
+            class Completed:
+                stdout = "usage: llama-server [options]\n  --reasoning-format FORMAT\n"
+                stderr = ""
+            return Completed()
+
+        launcher._flag_probe_cache.clear()
+        with mock.patch.object(launcher.subprocess, "run", fake_run):
+            self.assertFalse(launcher.server_supports_flag("stub", "--reasoning-effort"))
+            self.assertTrue(launcher.server_supports_flag("stub", "--reasoning-format"))
+        # The negative answer is cached; a second call must not re-probe.
+        with mock.patch.object(launcher.subprocess, "run", side_effect=AssertionError("re-probed")):
+            self.assertFalse(launcher.server_supports_flag("stub", "--reasoning-effort"))
+
+    def test_server_supports_flag_fails_open_when_binary_missing(self) -> None:
+        from lm_launcher import launcher
+
+        launcher._flag_probe_cache.clear()
+        self.assertTrue(launcher.server_supports_flag("/nonexistent/llama-server", "--anything"))
 
     def test_model_slug_applies_recommended_mmproj(self) -> None:
         settings = ServerSettings(

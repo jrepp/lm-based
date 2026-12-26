@@ -33,6 +33,8 @@ def cmd_config(argv: list[str]) -> int:
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     cfg = build_config(PROJECT_ROOT / "models")
+    for warning in cfg.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
     if cfg.skipped:
         print(
             f"note: skipping enabled models that are not downloaded: {', '.join(cfg.skipped)}\n"
