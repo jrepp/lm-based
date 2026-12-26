@@ -155,6 +155,7 @@ class LlamaSwapConfig:
     matrix: dict[str, Any] = field(default_factory=dict)
     routing: dict[str, Any] = field(default_factory=dict)
     skipped: list[str] = field(default_factory=list)  # enabled but not downloaded
+    warnings: list[str] = field(default_factory=list)  # routing problems fixed during generation
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {
@@ -206,18 +207,56 @@ def _require_local_artifact(policy_path: Path | None = None) -> bool:
     return bool(_policy(policy_path).get("policy", {}).get("require_local_artifact", False))
 
 
-def _prune_routing(routing: dict[str, Any], served: set[str]) -> dict[str, Any]:
-    """Drop group members that are not served; llama-swap rejects unknown members."""
+def _normalize_routing(routing: dict[str, Any], served: set[str]) -> tuple[dict[str, Any], list[str]]:
+    """Make operator-declared routing safe for llama-swap.
+
+    llama-swap (v264+) rejects configs where a group member is unknown or used
+    in more than one group. Generation therefore prunes members that are not
+    served (enabled + downloaded) and deduplicates members across groups,
+    keeping the first group that lists the model in declaration order. Each
+    fix is reported as a warning so the operator can clean up the policy.
+    Returns (routing, warnings); routing is the original object when nothing
+    had to change.
+    """
     groups = routing.get("router", {}).get("settings", {}).get("groups")
     if not isinstance(groups, dict):
-        return routing
+        return routing, []
+    warnings: list[str] = []
     pruned: dict[str, Any] = {}
+    changed = False
+    seen: dict[str, str] = {}
     for name, group in groups.items():
-        members = [m for m in group.get("members", []) if m in served]
-        if members:
+        if not isinstance(group, dict):
+            pruned[name] = group
+            continue
+        members: list[str] = []
+        dropped = False
+        for member in group.get("members", []):
+            if member not in served:
+                warnings.append(f"routing: dropped member '{member}' from group '{name}' (not served)")
+                dropped = True
+                continue
+            if member in seen:
+                warnings.append(
+                    f"routing: member '{member}' is in multiple groups; kept in '{seen[member]}', dropped from '{name}'"
+                )
+                dropped = True
+                continue
+            seen[member] = name
+            members.append(member)
+        if group.get("members") and not members:
+            # llama-swap rejects empty groups; drop them like unserved members.
+            changed = True
+            continue
+        if dropped:
+            changed = True
             pruned[name] = {**group, "members": members}
+        else:
+            pruned[name] = group
+    if not changed:
+        return routing, warnings
     settings = {**routing["router"]["settings"], "groups": pruned}
-    return {**routing, "router": {**routing["router"], "settings": settings}}
+    return {**routing, "router": {**routing["router"], "settings": settings}}, warnings
 
 
 def build_config(
@@ -254,7 +293,7 @@ def build_config(
             continue
         cfg.models[mc.model_id] = mc
 
-    cfg.routing = _prune_routing(routing, set(cfg.models)) if cfg.skipped else routing
+    cfg.routing, cfg.warnings = _normalize_routing(routing, set(cfg.models))
     return cfg
 
 

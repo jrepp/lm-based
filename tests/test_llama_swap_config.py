@@ -176,6 +176,64 @@ class LocalOverlayAndArtifactTests(unittest.TestCase):
         self.assertEqual(cfg.skipped, [])
 
 
+class DuplicateMemberRoutingTests(unittest.TestCase):
+    """llama-swap rejects a member used in multiple groups; generation dedupes."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.models = self.root / "models"
+        self.models.mkdir()
+        for slug in ("chat-a", "chat-b", "shared"):
+            _write_sidecar(self.models, slug, f"{slug}.gguf.json")
+        self.groups = {
+            "main": {"swap": True, "members": ["chat-a", "shared"]},
+            "small": {"swap": False, "members": ["shared", "chat-b"]},
+            "hollow": {"swap": False, "members": ["shared"]},
+        }
+        (self.root / "serve-policy.yaml").write_text(json.dumps({
+            "models": {"enabled": ["chat-a", "chat-b", "shared"]},
+            "swap": {"routing": {"router": {"use": "group", "settings": {"groups": self.groups}}}},
+        }))
+        from llama_swap import config as swap_config
+
+        self.swap_config = swap_config
+        self._original = swap_config.PROJECT_ROOT
+        swap_config.PROJECT_ROOT = self.root
+
+    def tearDown(self) -> None:
+        self.swap_config.PROJECT_ROOT = self._original
+        self._tmp.cleanup()
+
+    def test_duplicate_member_is_kept_in_the_first_group_only(self) -> None:
+        cfg = self.swap_config.build_config(models_dir=self.models, require_artifacts=False)
+        groups = cfg.routing["router"]["settings"]["groups"]
+        self.assertEqual(groups["main"]["members"], ["chat-a", "shared"])
+        self.assertEqual(groups["small"]["members"], ["chat-b"])
+        self.assertNotIn("hollow", groups)  # emptied by the dedupe -> dropped
+        joined = "\n".join(cfg.warnings)
+        self.assertIn("kept in 'main'", joined)
+        self.assertIn("dropped from 'small'", joined)
+
+    def test_duplicate_is_fixed_even_when_nothing_is_skipped(self) -> None:
+        # require_artifacts=False keeps every model, yet the duplicate remains
+        # a llama-swap config error; normalization must still run.
+        cfg = self.swap_config.build_config(models_dir=self.models, require_artifacts=False)
+        self.assertEqual(cfg.skipped, [])
+        self.assertTrue(cfg.warnings)
+
+    def test_healthy_routing_passes_through_untouched(self) -> None:
+        self.groups.pop("hollow")
+        self.groups["small"]["members"] = ["chat-b"]
+        (self.root / "serve-policy.yaml").write_text(json.dumps({
+            "models": {"enabled": ["chat-a", "chat-b", "shared"]},
+            "swap": {"routing": {"router": {"use": "group", "settings": {"groups": self.groups}}}},
+        }))
+        cfg = self.swap_config.build_config(models_dir=self.models, require_artifacts=False)
+        self.assertEqual(cfg.warnings, [])
+        self.assertEqual(cfg.routing["router"]["settings"]["groups"], self.groups)
+
+
 if __name__ == "__main__":
     unittest.main()
 

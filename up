@@ -512,6 +512,7 @@ def ensure_session(session: str) -> None:
     if not session_exists(session):
         shell = os.environ.get("SHELL") or "/bin/sh"
         run_tmux(["new-session", "-d", "-s", session, "-n", "control", shell, "-l"])
+        pin_window_name(session, "control")
 
 
 def reconcile_windows(session: str, plan: Plan) -> None:
@@ -520,6 +521,21 @@ def reconcile_windows(session: str, plan: Plan) -> None:
         if name not in desired:
             terminate_process_group(state.pid)
             run_tmux(["kill-window", "-t", f"{session}:{name}"])
+        else:
+            # Windows created before pinning existed: repair in place instead
+            # of letting a rename turn them into reconcile casualties.
+            pin_window_name(session, name)
+
+
+def pin_window_name(session: str, window: str) -> None:
+    """Stop tmux from renaming a service window after its running command.
+
+    automatic-rename rewrites the window name whenever the pane's foreground
+    process changes (shim -> bash -> uv -> python...), which breaks restarts
+    by name and makes reconcile_windows treat the service as foreign and kill
+    it. Service windows keep their declared names.
+    """
+    run_tmux(["set-window-option", "-t", f"{session}:{window}", "automatic-rename", "off"])
 
 
 def start_service(session: str, service: Service, restart: bool) -> str:
@@ -527,6 +543,7 @@ def start_service(session: str, service: Service, restart: bool) -> str:
     state = window_states(session).get(service.window_name)
     if state is not None and not state.dead and not restart:
         run_tmux(["set-window-option", "-t", target, "remain-on-exit", "on"])
+        pin_window_name(session, service.window_name)
         return "kept"
 
     env_prefix = " ".join(f"{key}={shell_quote(value)}" for key, value in service.env.items())
@@ -544,9 +561,11 @@ def start_service(session: str, service: Service, restart: bool) -> str:
             terminate_process_group(state.pid, timeout=10.0)
         run_tmux(["set-window-option", "-t", target, "remain-on-exit", "on"])
         run_tmux(["respawn-window", "-k", "-t", target, shim_command])
+        pin_window_name(session, service.window_name)
         return "restarted"
     run_tmux(["new-window", "-d", "-t", session, "-n", service.window_name, shim_command])
     run_tmux(["set-window-option", "-t", target, "remain-on-exit", "on"])
+    pin_window_name(session, service.window_name)
     return "started"
 
 

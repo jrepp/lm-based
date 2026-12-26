@@ -270,6 +270,10 @@ def doctor_checks(
     else:
         checks.append(Check("warn", "policy", "using the default serve-policy.yaml; `./up init` sizes it to this host"))
 
+    duplicate = _duplicate_routing_check(policy)
+    if duplicate:
+        checks.append(duplicate)
+
     if not enabled:
         checks.append(Check("fail", "models", "serve-policy enables no models"))
     for slug in enabled:
@@ -287,6 +291,29 @@ def doctor_checks(
     if legacy:
         checks.append(Check("ok", "layout", f"{len(legacy)} artifact(s) at the project root still load; new downloads go to artifacts/"))
     return checks
+
+
+def _duplicate_routing_check(policy: dict[str, Any]) -> Check | None:
+    """Warn when a routing member is listed in more than one group.
+
+    llama-swap rejects such configs; generation keeps the first group, so this
+    is a hygiene warning for the operator's policy, not a startup failure.
+    """
+    groups = policy.get("swap", {}).get("routing", {}).get("router", {}).get("settings", {}).get("groups", {})
+    if not isinstance(groups, dict):
+        return None
+    seen: dict[str, str] = {}
+    duplicates: list[str] = []
+    for name, group in groups.items():
+        if not isinstance(group, dict):
+            continue
+        for member in group.get("members", []):
+            first = seen.setdefault(member, name)
+            if first != name:
+                duplicates.append(f"{member} ({first}, {name})")
+    if not duplicates:
+        return None
+    return Check("warn", "routing", f"member in multiple groups; ./up keeps the first: {'; '.join(duplicates)}")
 
 
 def _memory_check(policy: dict[str, Any], enabled_records: dict[str, dict[str, Any]], memory: int | None) -> Check:

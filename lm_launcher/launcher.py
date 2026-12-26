@@ -1,9 +1,33 @@
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 from lm_launcher.run_capture import run_with_capture
 from lm_launcher.settings import ServerSettings
+
+_flag_probe_cache: dict[tuple[str, str], bool] = {}
+
+
+def server_supports_flag(server_bin: str, flag: str) -> bool:
+    """Feature-detect a CLI flag via `--help`; older builds lack newer flags.
+
+    Probe failures return True so an unusual binary surfaces its real error
+    from execvp instead of a guess made here.
+    """
+    key = (server_bin, flag)
+    cached = _flag_probe_cache.get(key)
+    if cached is not None:
+        return cached
+    try:
+        probe = subprocess.run(
+            [server_bin, "--help"], capture_output=True, text=True, timeout=30
+        )
+        supported = flag in probe.stdout + probe.stderr
+    except (OSError, subprocess.SubprocessError):
+        supported = True
+    _flag_probe_cache[key] = supported
+    return supported
 
 
 def fail(message: str) -> None:
@@ -62,7 +86,15 @@ def build_args(settings: ServerSettings) -> list[str]:
     add_arg(args, "--top-k", settings.top_k)
     add_arg(args, "--top-p", settings.top_p)
     add_arg(args, "--min-p", settings.min_p)
-    add_arg(args, "--reasoning-effort", settings.reasoning_effort)
+    if settings.reasoning_effort is not None:
+        if server_supports_flag(settings.llama_server_bin, "--reasoning-effort"):
+            add_arg(args, "--reasoning-effort", settings.reasoning_effort)
+        else:
+            print(
+                f"warning: {settings.llama_server_bin} lacks --reasoning-effort; "
+                f"starting without it (profile wanted '{settings.reasoning_effort}')",
+                file=sys.stderr,
+            )
     add_arg(args, "--presence-penalty", settings.presence_penalty)
     add_arg(args, "--repeat-penalty", settings.repetition_penalty)
     add_arg(args, "--mmproj", settings.mmproj)
@@ -90,17 +122,26 @@ def build_args(settings: ServerSettings) -> list[str]:
     args.append("--cont-batching" if settings.enable_cont_batching else "--no-cont-batching")
     args.append("--context-shift" if settings.enable_context_shift else "--no-context-shift")
     args.append("--kv-offload" if settings.enable_kv_offload else "--no-kv-offload")
-    if settings.profile == "qwen4":
+    use_load_mode = settings.profile == "qwen4" and server_supports_flag(
+        settings.llama_server_bin, "--load-mode"
+    )
+    if use_load_mode:
         load_mode = "mmap" if settings.enable_mmap else "none"
         if settings.enable_mlock:
             load_mode = "mmap+mlock" if settings.enable_mmap else "mlock"
         args.extend(["--load-mode", load_mode])
     else:
+        if settings.profile == "qwen4":
+            print(
+                f"warning: {settings.llama_server_bin} lacks --load-mode; "
+                "using standard mmap/mlock flags",
+                file=sys.stderr,
+            )
         args.append("--mmap" if settings.enable_mmap else "--no-mmap")
+        if settings.enable_mlock:
+            args.append("--mlock")
     args.append("--repack" if settings.enable_repack else "--no-repack")
 
-    if settings.enable_mlock and settings.profile != "qwen4":
-        args.append("--mlock")
     if settings.enable_swa_full:
         args.append("--swa-full")
     if settings.cpu_moe:
